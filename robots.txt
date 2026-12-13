@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://microworldhq.com/sitemap.xml
