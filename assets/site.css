@@ -195,7 +195,8 @@ header .brand span{white-space:nowrap}.bar .brand b,.foot .brand b{color:var(--g
 .ocean h1 em{color:var(--aqua);font-style:normal}
 .ocean p{max-width:22em;margin:auto;color:#e1f4ee;font-size:clamp(1rem,1.25vw,1.38rem);line-height:1.52;letter-spacing:-.016em;text-wrap:balance}
 .ocean a.btn,.premiere a.btn{background:var(--aqua);color:#062030;font-weight:800;display:inline-flex;margin:26px auto 0;min-height:52px;gap:10px;box-shadow:0 7px 23px #02151f4d}
-.ocean a.btn:hover,.premiere a.btn:hover{background:#b4ffed}.ocean a.btn span{padding-left:12px;border-left:1px solid #06203045;font-weight:660;font-size:.93em}
+.ocean a.btn:hover,.premiere a.btn:hover{background:#b4ffed}
+.ocean a.btn{width:64px;height:64px;padding:0;border-radius:50%}
 .ocean+.block{padding-top:34px}.row h2{letter-spacing:-.04em}
 .ocean+.block .row h2:before{content:"✦";color:var(--gold);font-size:.79em;margin-right:13px;vertical-align:.08em}
 .poster,.topicCard img,.shorts img,.premiere img{border-radius:18px;box-shadow:0 0 0 1px #77edd82b}
