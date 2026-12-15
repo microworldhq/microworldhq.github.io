@@ -31,11 +31,13 @@ async function find(input,results){
   }catch{data=null;node(results,'a','Browse all articles','/blog/');return}
   if(q!==clean(input.value))return
   results.replaceChildren()
-  const terms=q.split(' ').filter(t=>!['a','is','do','i','to','the','of','my','why','how'].includes(t))
+  const common=new Set('a an and are at be can could did do does for from has have how i in is it me my of on or so the this to was what when where which who why will with would you your'.split(' '))
+  const terms=[...new Set(q.split(' ').filter(t=>!common.has(t)))]
   const rows=entries.map(a=>{
-    const fields=[a.title,a.filmTitle,a.aliases.join(' '),a.topicName+' '+a.subName,a.description,a.keyFacts.join(' ')].map(clean)
-    const score=terms.reduce((s,t)=>s+Math.max(0,...fields.map((v,i)=>v.includes(t)?6-i:0)),0)
-    return {a,score:score*(terms.every(t=>fields.some(v=>v.includes(t)))?2:1)+(fields[0]===q?100:0)}
+    const fields=[a.title,a.filmTitle,a.aliases.join(' '),a.topicName+' '+a.subName,a.description,a.keyFacts.join(' '),(a.chapters||[]).join(' ')].map(clean).map(s=>s.split(' '))
+    const scores=terms.map(t=>Math.max(0,...fields.map((words,i)=>words.some(w=>w===t||(t.length>=3&&w.startsWith(t))||w+'s'===t)?7-i:0)))
+    const score=scores.reduce((s,n)=>s+n,0)
+    return {a,score:score*(scores.every(Boolean)?2:1)+(clean(a.title)===q?100:0)}
   }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score)
   if(!rows.length){node(results,'p','No matching films or articles yet.');node(results,'a','Suggest a question','/ask/')}
   for(const {a} of rows){
@@ -98,7 +100,7 @@ if(player){
     if(play)player.scrollIntoView({block:'nearest'})
   }
   const init=()=>seek(Number(new URL(location.href).searchParams.get('t')||0),false)
-  if(location.search.includes('t='))init()
+  if(new URLSearchParams(location.search).has('t'))init()
   window.addEventListener('popstate',init)
   chapters.forEach(a=>a.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();const t=Number(a.dataset.sec);history.pushState(null,'','?t='+t);seek(t,true)})
 }

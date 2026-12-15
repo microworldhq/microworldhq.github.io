@@ -190,7 +190,14 @@ header .brand span{white-space:nowrap}.bar .brand b,.foot .brand b{color:var(--g
 .drift{overflow:hidden}.drift i{position:absolute;bottom:-2%;border-radius:50%;width:var(--d);height:var(--d);left:var(--x);border:1px solid #a8fff755;background:radial-gradient(at 22% 19%,#fffff980,transparent 65%);animation:rise var(--t) linear var(--l) infinite;opacity:0}
 @keyframes rise{0%{transform:translateY(0);opacity:0}22%{opacity:.8}52%{transform:translate(17px,-24vh)}100%{transform:translate(-14px,-74vh);opacity:0}}
 @keyframes shimmer{0%{background-position:100%}100%{background-position:0%}}
-.ocean .core{width:34%;margin-left:-3%;padding:38px 0 46px}
+.ocean .core{width:34%;margin-left:-3%;padding:38px 0 32px}
+.latest-link{display:block;width:fit-content;margin:12px auto 0;padding:8px 0;color:var(--ink);font-weight:660;font-size:.95rem}
+#latest,.lab,.business{scroll-margin-top:28px}
+.business{margin:30px 0;padding:clamp(18px,4vw,32px);background:var(--panel);border:1px solid var(--line);border-radius:20px}
+.reading .business h2{margin:0 0 12px}
+.business a{font-weight:660;font-size:clamp(1rem,3vw,1.22rem);overflow-wrap:anywhere}
+.reading .replay,.reading .enquiry-link{margin-top:20px}
+.reading a[href$="#airflow"],.reading .replay a{display:block;width:fit-content;min-height:44px;padding-block:6px}
 .ocean h1{font-weight:880;font-size:clamp(3.05rem,4.8vw,6.4rem);letter-spacing:-.062em;line-height:1.005;color:var(--ink);margin:0 0 21px;white-space:nowrap}
 .ocean h1 em{color:var(--aqua);font-style:normal}
 .ocean p{max-width:22em;margin:auto;color:#e1f4ee;font-size:clamp(1rem,1.25vw,1.38rem);line-height:1.52;letter-spacing:-.016em;text-wrap:balance}
