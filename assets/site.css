@@ -216,7 +216,18 @@ header .brand span{white-space:nowrap}.bar .brand b,.foot .brand b{color:var(--g
 .premiere a.btn{min-height:44px;margin:8px 0;font-size:15px}
 .reading .premiere{display:block}.reading .premiere div{margin:24px 0 0}
 .inner .trail{margin-bottom:26px}.marker{display:inline-flex;align-items:center;gap:10px;font-size:12px;color:var(--gold);letter-spacing:.13em;font-weight:800;text-transform:uppercase}
-footer{border-top:1px solid var(--line)}.shorts{justify-content:start}
+footer{border-top:1px solid var(--line)}
+.foot .preferences{display:block;margin-top:8px;color:var(--dim);font-size:.94rem;text-align:left;line-height:1.4}
+.foot .preferences:hover{color:var(--aqua)}
+#metrics{position:fixed;z-index:25;bottom:14px;left:50%;transform:translateX(-50%);width:min(940px,95%);display:flex;align-items:center;gap:20px;padding:18px 22px;background:#0d2936;border:1px solid #46707a;border-radius:18px;box-shadow:0 6px 32px #030a15ad;max-height:55vh;overflow:auto}
+#metrics h2{font-size:1.08rem;margin:0 0 5px;letter-spacing:-.02em}
+#metrics p,#metrics-current{font-size:.91rem;line-height:1.45}
+#metrics-current{color:var(--gold)}
+#metrics .options{display:flex;gap:10px}
+#metrics button{flex:1;min-height:44px;min-width:94px;border:1px solid var(--aqua);border-radius:12px;font-size:.95rem;color:var(--aqua);font-weight:660}
+#metrics button:hover,#metrics button:focus-visible{color:var(--bg);background:var(--aqua)}
+@media(max-width:720px){#metrics{display:block;bottom:7px;padding:14px 16px}#metrics .options{margin-top:12px}.foot .preferences{font-size:.85rem;overflow-wrap:anywhere}}
+.shorts{justify-content:start}
 @media(min-width:811px) and (max-width:1100px){.ocean{min-height:390px}.ocean h1{font-size:4.8vw}.ocean .core{width:35%}.ocean p{font-size:1rem}}
 @media(max-width:810px){.ocean{min-height:0;display:block;background-position:top center;background-size:100% auto;background-color:#063341}.ocean:before{background:linear-gradient(to bottom,transparent 0,transparent 30vw,#042d38 47vw,#081d2a 99%)}.ocean .core{margin:auto;padding:38vw 16px 32px;width:100%}.ocean h1{font-size:clamp(2.7rem,11vw,4.2rem);line-height:1;margin-bottom:16px}.ocean p{max-width:21em}.ocean a.btn{margin-top:23px;min-height:48px}.premiere{grid-template-columns:1fr;padding:18px;gap:21px}.ocean+.block{padding-top:20px}.ocean+.block .row h2:before{margin-right:7px}.row a{white-space:nowrap}.ocean+.block .row h2{font-size:clamp(1.33rem,5vw,1.9rem)}}
 @media(prefers-reduced-motion:reduce){.drift,.ocean:after{display:none}.btn,.poster img{transition:none}}

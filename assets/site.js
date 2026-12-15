@@ -104,6 +104,124 @@ if(player){
   window.addEventListener('popstate',init)
   chapters.forEach(a=>a.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();const t=Number(a.dataset.sec);history.pushState(null,'','?t='+t);seek(t,true)})
 }
+// Analytics is optional. No external script or ping until a saved yes.
+function setupMetrics(panel){
+  const id=panel.dataset.id, key='mw-analytics-v1', maxAge=180*86400
+  const canonical=one('link[rel=canonical]')?.href
+  const allowedPage=location.origin==='https://microworldhq.com' &&
+    id==='G-Z7M5CSKT56' && canonical?.startsWith(location.origin+'/')
+  const disable='ga-disable-'+id
+  let started=false, opener, timer
+  function choice(){
+    try{
+      const value=JSON.parse(localStorage.getItem(key))
+      if(value && value.until>Date.now() && ['yes','no'].includes(value.answer))return value
+    }catch{}
+    return null
+  }
+  function clearCookies(){
+    for(const name of ['_ga','_ga_'+id.slice(2)]){
+      for(const domain of ['', '; Domain=microworldhq.com']){
+        document.cookie=name+'=; Max-Age=0; Path=/; Secure; SameSite=Lax'+domain
+      }
+    }
+  }
+  function stop(){
+    window[disable]=true
+    clearTimeout(timer)
+    if(allowedPage)clearCookies()
+    if(started)location.reload()
+  }
+  function begin(until){
+    if(!allowedPage)return
+    clearTimeout(timer)
+    timer=setTimeout(sync,Math.max(1,Math.min(86400000,until-Date.now()+1)))
+    if(started)return
+    started=true
+    window[disable]=false
+    window.dataLayer=window.dataLayer||[]
+    function tag(){window.dataLayer.push(arguments)}
+    window.gtag=tag
+    let source=''
+    try{
+      const ref=new URL(document.referrer)
+      if(ref.protocol==='https:' && /(^|\.)(google\.com|google\.co\.uk|bing\.com|youtube\.com|youtu\.be|facebook\.com|instagram\.com|tiktok\.com|x\.com|t\.co|microworldhq\.com)$/.test(ref.hostname)){
+        source=ref.origin+'/'
+      }
+    }catch{}
+    tag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'})
+    tag('consent','update',{analytics_storage:'granted'})
+    tag('js',new Date())
+    tag('config',id,{send_page_view:false,page_location:canonical,page_referrer:source,
+      page_title:document.title,allow_google_signals:false,allow_ad_personalization_signals:false,
+      cookie_expires:maxAge,cookie_update:false,cookie_flags:'SameSite=Lax;Secure'})
+    function count(name){
+      if(!window[disable] && choice()?.answer==='yes'){
+        tag('event',name,{send_to:id,page_location:canonical,page_referrer:source})
+      }
+    }
+    count('page_view')
+    // Send event names only, never input values, mailto targets or arbitrary hrefs.
+    one('#cycle')?.addEventListener('input',()=>count('diagram_use'),{once:true})
+    document.addEventListener('click',e=>{
+      const link=e.target.closest('a')
+      if(!link)return
+      if(link.hasAttribute('data-sec') || link.closest('.replay'))count('chapter_click')
+      else if(link.closest('#business') && link.protocol==='mailto:')count('business_email_click')
+      else if(['www.youtube.com','youtube.com','youtu.be'].includes(link.hostname))count('youtube_click')
+      else if(link.origin===location.origin && /^\/videos\/[a-z0-9-]+\/$/.test(link.pathname))count('film_link_click')
+    },true)
+    const script=document.createElement('script')
+    script.async=true
+    script.referrerPolicy='origin'
+    script.src='https://www.googletagmanager.com/gtag/js?id='+id
+    document.head.append(script)
+  }
+  function display(show){
+    panel.hidden=!show
+    document.body.style.paddingBottom=show?(panel.offsetHeight+28)+'px':''
+    document.documentElement.style.scrollPaddingBottom=document.body.style.paddingBottom
+  }
+  function sync(){
+    const saved=choice()
+    display(!saved && !!canonical && !location.pathname.startsWith('/privacy/'))
+    if(saved?.answer==='yes')begin(saved.until)
+    else if(started || saved?.answer==='no')stop()
+  }
+  for(const btn of all('[data-preferences]')){
+    btn.hidden=false
+    btn.onclick=()=>{
+      opener=btn
+      const current=choice()?.answer
+      one('#metrics-current').textContent=current==='yes'?'Currently allowed':current==='no'?'Currently declined':''
+      display(true)
+      one('#metrics-heading').focus({preventScroll:true})
+    }
+  }
+  for(const btn of all('[data-answer]',panel)){
+    btn.onclick=()=>{
+      const answer=btn.dataset.answer
+      try{
+        localStorage.setItem(key,JSON.stringify({answer,until:Date.now()+maxAge*1000}))
+        if(choice()?.answer!==answer)throw Error()
+      }catch{
+        try{localStorage.removeItem(key)}catch{}
+        stop()
+        display(false)
+        return
+      }
+      display(false)
+      opener?.focus({preventScroll:true})
+      if(answer==='yes')begin(choice().until)
+      else stop()
+    }
+  }
+  window.addEventListener('storage',e=>{if(!e.key||e.key===key)sync()})
+  window.addEventListener('pageshow',e=>{if(e.persisted)sync()})
+  window.addEventListener('resize',()=>{if(!panel.hidden)display(true)})
+  sync()
+}
+if(one('#metrics'))setupMetrics(one('#metrics'))
 const copy=one('#copy'),share=one('#share')
 if(copy){
   const url=one('link[rel=canonical]').href
