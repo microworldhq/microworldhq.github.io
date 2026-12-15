@@ -92,15 +92,16 @@ if(input){
 }
 const player=one('#film')
 if(player){
-  const url=player.src,chapters=all('[data-sec]')
-  const seek=(t,play)=>{
+  const url=player.src.split('&start=')[0],chapters=all('[data-sec]')
+  const seek=(t,play,initial=false)=>{
     if(!chapters.some(a=>Number(a.dataset.sec)===t))return
-    player.src=url+'&start='+t+(play?'&autoplay=1':'')
+    if(!initial)player.src=url+'&start='+t+(play?'&autoplay=1':'')
     chapters.forEach(a=>{if(Number(a.dataset.sec)===t)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')})
     if(play)player.scrollIntoView({block:'nearest'})
   }
   const init=()=>seek(Number(new URL(location.href).searchParams.get('t')||0),false)
-  if(new URLSearchParams(location.search).has('t'))init()
+  const selected=new URL(player.src).searchParams.get('start')
+  if(selected!==null)seek(Number(selected),false,true)
   window.addEventListener('popstate',init)
   chapters.forEach(a=>a.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();const t=Number(a.dataset.sec);history.pushState(null,'','?t='+t);seek(t,true)})
 }
