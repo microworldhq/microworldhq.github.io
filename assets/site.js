@@ -79,6 +79,26 @@ if(filter){
   one('#reset').onclick=()=>{kw.value=topic.value='';sort.value='new';apply()}
   apply()
 }
+const activityPrint=one('.print-flow')
+if(activityPrint && typeof window.print==='function'){
+  activityPrint.hidden=false
+  activityPrint.onclick=()=>{
+    if(document.body.classList.contains('printing-flow'))return
+    const paper=one('#airflow-sheet .flow-paper').cloneNode(true)
+    paper.classList.add('flow-print-copy')
+    document.body.append(paper)
+    document.body.classList.add('printing-flow')
+    function restore(){
+      paper.remove()
+      document.body.classList.remove('printing-flow')
+      window.removeEventListener('afterprint',restore)
+      window.removeEventListener('pageshow',restore)
+    }
+    window.addEventListener('afterprint',restore)
+    window.addEventListener('pageshow',restore)
+    try{window.print()}catch{restore()}
+  }
+}
 const input=one('#cycle')
 if(input){
   input.oninput=()=>{
