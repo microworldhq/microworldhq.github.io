@@ -152,7 +152,9 @@ function setupMetrics(panel){
     tag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'})
     tag('consent','update',{analytics_storage:'granted'})
     tag('js',new Date())
-    tag('config',id,{send_page_view:false,page_location:canonical,page_referrer:source,
+    // The Google configuration is the sole source of the initial page view.
+    tag('set',{page_location:canonical,page_referrer:source,page_title:document.title})
+    tag('config',id,{page_location:canonical,page_referrer:source,
       page_title:document.title,allow_google_signals:false,allow_ad_personalization_signals:false,
       cookie_expires:maxAge,cookie_update:false,cookie_flags:'SameSite=Lax;Secure'})
     function count(name){
@@ -160,7 +162,6 @@ function setupMetrics(panel){
         tag('event',name,{send_to:id,page_location:canonical,page_referrer:source})
       }
     }
-    count('page_view')
     // Send event names only, never input values, mailto targets or arbitrary hrefs.
     one('#cycle')?.addEventListener('input',()=>count('diagram_use'),{once:true})
     document.addEventListener('click',e=>{
