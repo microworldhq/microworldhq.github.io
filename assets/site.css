@@ -184,6 +184,7 @@ header .brand span{white-space:nowrap}.bar .brand b,.foot .brand b{color:var(--g
 .bar .btn.gold{background:var(--gold)}
 .bar .platforms a:hover{color:var(--aqua)}
 .ocean{position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;text-align:center;min-height:clamp(440px,38vw,740px);background:#02323c url(./discovery.webp) center 47% / cover no-repeat}
+@media(max-width:600px){.ocean{background-image:url(./discovery-960.webp)}}
 .ocean:before,.ocean:after,.drift{content:"";inset:0;position:absolute;z-index:-1;pointer-events:none}
 .ocean:before{background:radial-gradient(ellipse 21% 56% at 49% 54%,#04243297,transparent),linear-gradient(#04233342,transparent 21%,transparent 75%,#081d2a 100%)}
 .ocean:after{background:linear-gradient(120deg,transparent 36%,#8fffe509 48%,transparent 60%);background-size:170% 100%;animation:shimmer 16s ease-in-out infinite alternate}

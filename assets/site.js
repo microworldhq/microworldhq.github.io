@@ -26,7 +26,7 @@ async function find(input,results){
   if(!q){node(results,'p','Try “stuffy nose” or “nasal cycle”.');return}
   let entries
   try{
-    data ||= fetch('/search-index.json').then(r=>{if(!r.ok)throw Error();return r.json()})
+    data ||= fetch(dialog.dataset.index || '/search-index.json').then(r=>{if(!r.ok)throw Error();return r.json()})
     entries=await data
   }catch{data=null;node(results,'a','Browse all articles','/blog/');return}
   if(q!==clean(input.value))return
