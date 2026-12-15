@@ -95,7 +95,7 @@ if(player){
   const url=player.src.split('&start=')[0],chapters=all('[data-sec]')
   const seek=(t,play,initial=false)=>{
     if(!chapters.some(a=>Number(a.dataset.sec)===t))return
-    if(!initial)player.src=url+'&start='+t+(play?'&autoplay=1':'')
+    if(!initial && !player.seekChapter?.(t,play))player.src=url+'&start='+t+(play?'&autoplay=1':'')
     chapters.forEach(a=>{if(Number(a.dataset.sec)===t)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')})
     if(play)player.scrollIntoView({block:'nearest'})
   }
@@ -133,6 +133,105 @@ function setupMetrics(panel){
     if(allowedPage)clearCookies()
     if(started)location.reload()
   }
+  // Only known Micro World campaign labels may reach GA. Never pass a raw query string.
+  function campaign(){
+    const p=new URL(location.href).searchParams
+    const source=p.get('utm_source'), medium=p.get('utm_medium'), placement=p.get('utm_content')
+    if(!['youtube','instagram','facebook','tiktok','x'].includes(source) ||
+       medium!==(source==='youtube'?'video':'social') ||
+       p.get('utm_campaign')!=='micro_world' ||
+       !['profile','post','description','comment'].includes(placement) ||
+       ['utm_source','utm_medium','utm_campaign','utm_content'].some(k=>p.getAll(k).length!==1))return {}
+    return {campaign_source:source,campaign_medium:medium,campaign_name:'micro_world',campaign_content:placement}
+  }
+  function observeStory(end,count){
+    if(!end || !window.IntersectionObserver)return
+    let reached=false, elapsed=0, since=document.hidden?null:performance.now(), wake
+    const observer=new window.IntersectionObserver(entries=>{
+      if(!document.hidden && entries.some(r=>r.isIntersecting))reached=true
+      check()
+    })
+    function check(){
+      clearTimeout(wake)
+      const now=performance.now()
+      if(since!==null)elapsed+=Math.max(0,now-since)
+      since=document.hidden?null:now
+      if(!reached || document.hidden)return
+      if(elapsed<30000){wake=setTimeout(check,Math.ceil(30000-elapsed));return}
+      observer.disconnect()
+      document.removeEventListener('visibilitychange',check)
+      count('article_engaged')
+    }
+    document.addEventListener('visibilitychange',check)
+    observer.observe(end)
+  }
+  function observeFilm(frame,count){
+    if(!frame || !new URL(frame.src).searchParams.has('enablejsapi'))return
+    const videoId=new URL(frame.src).pathname.split('/').pop()
+    let startedFilm=false,ended=false,watched=0,previous=null,poll,ready=false
+    function attach(){
+      if(window[disable] || choice()?.answer!=='yes' || !window.YT?.Player)return
+      function sameFilm(api){
+        try{return new URL(api.getVideoUrl()).searchParams.get('v')===videoId}catch{return false}
+      }
+      function clearSample(){previous=null}
+      function sample(api){
+        if(window[disable] || document.hidden || api.getPlayerState()!==1 || !sameFilm(api)){
+          clearSample()
+          return
+        }
+        if(!startedFilm){startedFilm=true;count('film_start')}
+        const now=performance.now(), pos=api.getCurrentTime()
+        if(previous){
+          const seconds=(now-previous.now)/1000, advance=pos-previous.pos
+          // Ignore skips, buffering, inactive tabs and long gaps between samples.
+          if(seconds>0 && seconds<2.5 && advance>0 && advance<=seconds*api.getPlaybackRate()+0.5){
+            watched+=Math.min(seconds,advance/api.getPlaybackRate())
+          }
+        }
+        previous={now,pos}
+        if(watched>=30){clearInterval(poll);poll=null;count('film_30s')}
+      }
+      function state(api,code){
+        clearInterval(poll);poll=null;clearSample()
+        if(code===1 && watched<30){
+          poll=setInterval(()=>sample(api),1000)
+          sample(api)
+        }else if(code===0 && startedFilm && !ended && sameFilm(api)){
+          ended=true
+          count('film_end')
+        }
+      }
+      try{
+        new window.YT.Player(frame,{events:{
+          onReady:({target:api})=>{
+            ready=true
+            frame.seekChapter=(t,play)=>{
+              if(!ready || !sameFilm(api))return false
+              try{
+                clearSample()
+                if(!play)api.pauseVideo()
+                api.seekTo(t,true)
+                if(play)api.playVideo()
+                return true
+              }catch{return false}
+            }
+            state(api,api.getPlayerState())
+          },
+          onStateChange:({target,data})=>state(target,data),
+          onError:()=>{ready=false;clearInterval(poll)}
+        }})
+      }catch{ready=false}
+      document.addEventListener('visibilitychange',clearSample)
+    }
+    if(window.YT?.Player){attach();return}
+    window.onYouTubeIframeAPIReady=attach
+    const loader=document.createElement('script')
+    loader.async=true
+    loader.referrerPolicy='origin'
+    loader.src='https://www.youtube.com/iframe_api'
+    document.head.append(loader)
+  }
   function begin(until){
     if(!allowedPage)return
     clearTimeout(timer)
@@ -155,7 +254,7 @@ function setupMetrics(panel){
     tag('js',new Date())
     // The Google configuration is the sole source of the initial page view.
     tag('set',{page_location:canonical,page_referrer:source,page_title:document.title})
-    tag('config',id,{page_location:canonical,page_referrer:source,
+    tag('config',id,{...campaign(),page_location:canonical,page_referrer:source,
       page_title:document.title,allow_google_signals:false,allow_ad_personalization_signals:false,
       cookie_expires:maxAge,cookie_update:false,cookie_flags:'SameSite=Lax;Secure'})
     function count(name){
@@ -164,12 +263,24 @@ function setupMetrics(panel){
       }
     }
     // Send event names only, never input values, mailto targets or arbitrary hrefs.
-    one('#cycle')?.addEventListener('input',()=>count('diagram_use'),{once:true})
+    const diagram=one('#cycle')||one('[data-diagram]')
+    diagram?.addEventListener('input',()=>count('diagram_use'),{once:true})
+    observeStory(one('.story > :last-child'),count)
+    const transcript=one('#transcript')
+    transcript?.addEventListener('toggle',function opened(){
+      if(!transcript.open)return
+      count('transcript_open')
+      transcript.removeEventListener('toggle',opened)
+    })
+    document.addEventListener('mw-copy',()=>count('copy_link'))
+    document.addEventListener('mw-share',()=>count('share'))
     document.addEventListener('click',e=>{
       const link=e.target.closest('a')
       if(!link)return
-      if(link.hasAttribute('data-sec') || link.closest('.replay'))count('chapter_click')
+      if(link.hasAttribute('data-sec') || link.hasAttribute('data-chapter') || link.closest('.replay'))count('chapter_click')
       else if(link.closest('#business') && link.protocol==='mailto:')count('business_email_click')
+      else if(link.closest('.subscribe'))count('subscribe_click')
+      else if(link.closest('.share'))count('share_click')
       else if(['www.youtube.com','youtube.com','youtu.be'].includes(link.hostname))count('youtube_click')
       else if(link.origin===location.origin && /^\/videos\/[a-z0-9-]+\/$/.test(link.pathname))count('film_link_click')
     },true)
@@ -178,6 +289,7 @@ function setupMetrics(panel){
     script.referrerPolicy='origin'
     script.src='https://www.googletagmanager.com/gtag/js?id='+id
     document.head.append(script)
+    observeFilm(one('#film'),count)
   }
   function display(show){
     panel.hidden=!show
@@ -228,6 +340,6 @@ const copy=one('#copy'),share=one('#share')
 if(copy){
   const url=one('link[rel=canonical]').href
   copy.hidden=!navigator.clipboard
-  copy.onclick=async()=>{try{await navigator.clipboard.writeText(url);copy.textContent='Link copied'}catch{copy.textContent='Copy from address bar'}}
-  if(navigator.share){share.hidden=false;share.onclick=()=>navigator.share({url,title:document.title}).catch(()=>{})}
+  copy.onclick=async()=>{try{await navigator.clipboard.writeText(url);copy.textContent='Link copied';document.dispatchEvent(new Event('mw-copy'))}catch{copy.textContent='Copy from address bar'}}
+  if(navigator.share){share.hidden=false;share.onclick=()=>navigator.share({url,title:document.title}).then(()=>document.dispatchEvent(new Event('mw-share'))).catch(()=>{})}
 }
