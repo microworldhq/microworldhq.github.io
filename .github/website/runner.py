@@ -116,6 +116,17 @@ def run_site(root,config,token,head,event):
     check(fetch_head(token)==head)
     step('Check live files')
     check(site_ok(files,False,head))
+    if event=='workflow_dispatch':
+        step('Validate public evidence sources without disclosing video details')
+        vid=next(iter(old))
+        public_page=catalog.get('https://www.youtube.com/watch?v='+vid)
+        print('Watch metadata',[(key,key in public_page) for key in ('videoDetails','playerMicroformatRenderer','itemprop="duration"','itemprop="regionsAllowed"','og:video:url','itemprop="datePublished"','itemprop="isFamilyFriendly"','itemprop="unlisted"','LOGIN_REQUIRED')],flush=True)
+        try:
+            embed=json.loads(catalog.get('https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D'+vid+'&format=json'))
+            print('Public embed matches',catalog.normal(embed['title'])==catalog.normal(old[vid]['title']),flush=True)
+        except Exception:print('Public embed unavailable',flush=True)
+        step('Test the current site before checking new releases')
+        smoke(current)
     step('Check public YouTube channel and playable uploads')
     proof=collect()
     items=proof['items']
@@ -168,6 +179,13 @@ if __name__=='__main__':
     except Exception as exc:
         # Never include private release metadata, network responses or credentials in public logs.
         kind=type(exc).__name__
+        if exc.__cause__:
+            exc=exc.__cause__
+            kind+=' / '+type(exc).__name__
+            if isinstance(exc,KeyError) and exc.args[0] in ('videoDetails','microformat','playerMicroformatRenderer','publishDate'):
+                kind+=' / missing '+exc.args[0]
+            if isinstance(exc,ValueError) and str(exc).startswith('Restricted video '):
+                kind+=' / restricted player'
         trace=exc.__traceback__
         lines=[]
         while trace:
