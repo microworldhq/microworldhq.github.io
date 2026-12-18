@@ -1,0 +1,58 @@
+name: Website releases
+on:
+  workflow_dispatch:
+    inputs:
+      check_pages:
+        description: Test a rebuild of the unchanged live version
+        type: boolean
+        default: false
+  schedule:
+    - cron: '10,35 17,18,21 * * *'
+      timezone: 'Europe/London'
+permissions: {}
+concurrency:
+  group: website-release
+  cancel-in-progress: false
+jobs:
+  verify-and-publish:
+    if: github.repository == 'microworldhq/microworldhq.github.io' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pages: write
+    env:
+      TZ: Europe/London
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Prepare verified build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/python3.12 -m venv "$RUNNER_TEMP/web"
+          "$RUNNER_TEMP/web/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes -r .github/website/requirements.txt
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' -fsS --retry 2 https://registry.npmjs.org/playwright-core/-/playwright-core-1.56.1.tgz -o pw.tgz
+          test "$(openssl dgst -sha512 -binary pw.tgz | openssl base64 -A)" = 'hutraynyn31F+Bifme+Ps9Vq59hKuUCz7H1kDOcBs+2oGguKkWTU50bBWrtz34OUWmIwpBTWDxaRPXrIXkgvmQ=='
+          mkdir -p node_modules/playwright-core
+          tar -xzf pw.tgz --strip-components 1 -C node_modules/playwright-core
+      - name: Check the public channel and website
+        shell: bash
+        env:
+          NODE_PATH: ${{ runner.temp }}/node_modules
+          CHECK_PAGES: ${{ inputs.check_pages }}
+          WEBSITE_TOKEN: ${{ github.token }}
+          BUNDLE_00: ${{ secrets.MW_SITE_33B31F10F403_00 }}
+          BUNDLE_01: ${{ secrets.MW_SITE_33B31F10F403_01 }}
+          BUNDLE_02: ${{ secrets.MW_SITE_33B31F10F403_02 }}
+          BUNDLE_03: ${{ secrets.MW_SITE_33B31F10F403_03 }}
+          BUNDLE_04: ${{ secrets.MW_SITE_33B31F10F403_04 }}
+          BUNDLE_05: ${{ secrets.MW_SITE_33B31F10F403_05 }}
+          BUNDLE_06: ${{ secrets.MW_SITE_33B31F10F403_06 }}
+          BUNDLE_07: ${{ secrets.MW_SITE_33B31F10F403_07 }}
+          BUNDLE_08: ${{ secrets.MW_SITE_33B31F10F403_08 }}
+          BUNDLE_09: ${{ secrets.MW_SITE_33B31F10F403_09 }}
+        run: '"$RUNNER_TEMP/web/bin/python" -B -X utf8 .github/website/runner.py'
