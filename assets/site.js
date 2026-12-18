@@ -43,7 +43,7 @@ async function find(input,results){
   for(const {a} of rows){
     const row=node(results,'div','');row.className='result'
     if(a.image){const img=node(row,'img','');img.src=a.image+(a.external?'-270.webp':'-640.webp');img.alt=''}else{node(row,'span','▶')}
-    node(row,'a',a.title,a.path);node(row,'p',a.topicName+' · '+a.when);if(!a.external)node(row,'a','Watch the film',a.watch)
+    node(row,'a',a.title,a.path);node(row,'p',a.topicName+' · '+a.when+(a.external?' · YouTube ↗':''));if(!a.external)node(row,'a','Watch the film',a.watch)
   }
 }
 for (const form of all('.find')){
