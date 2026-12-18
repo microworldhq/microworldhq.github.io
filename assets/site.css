@@ -250,3 +250,5 @@ footer{border-top:1px solid var(--line)}
 .moments time,.moments svg{color:var(--aqua);font-size:.92rem;font-variant-numeric:tabular-nums}
 .moments svg{width:17px;height:17px}
 @media(prefers-reduced-motion:reduce){.drift,.ocean:after{display:none}.btn,.poster img{transition:none}}
+
+.direct{display:flex;align-items:center;gap:20px;padding:20px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.direct strong{flex:1 1 220px;color:var(--ink)}.direct small{color:var(--gold)}.recent{margin:25px 0}

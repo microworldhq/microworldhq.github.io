@@ -42,8 +42,8 @@ async function find(input,results){
   if(!rows.length){node(results,'p','No matching films or articles yet.');node(results,'a','Suggest a question','/ask/')}
   for(const {a} of rows){
     const row=node(results,'div','');row.className='result'
-    const img=node(row,'img','');img.src=a.image+'-640.webp';img.alt=''
-    node(row,'a',a.title,a.path);node(row,'p',a.topicName+' · '+a.when);node(row,'a','Watch the film',a.watch)
+    if(a.image){const img=node(row,'img','');img.src=a.image+(a.external?'-270.webp':'-640.webp');img.alt=''}else{node(row,'span','▶')}
+    node(row,'a',a.title,a.path);node(row,'p',a.topicName+' · '+a.when);if(!a.external)node(row,'a','Watch the film',a.watch)
   }
 }
 for (const form of all('.find')){
