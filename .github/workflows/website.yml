@@ -45,6 +45,7 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/node_modules
           CHECK_PAGES: ${{ inputs.check_pages }}
           WEBSITE_TOKEN: ${{ github.token }}
+          YT_PUBLIC_KEY: ${{ secrets.MW_YOUTUBE_PUBLIC_API_KEY }}
           BUNDLE_00: ${{ secrets.MW_SITE_33B31F10F403_00 }}
           BUNDLE_01: ${{ secrets.MW_SITE_33B31F10F403_01 }}
           BUNDLE_02: ${{ secrets.MW_SITE_33B31F10F403_02 }}

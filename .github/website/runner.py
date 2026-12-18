@@ -66,10 +66,13 @@ def make(inputs,out):
     return publisher.manifest(out)
 def smoke(path):
     run('node',str(SITE/'.github/website/smoke.cjs'),str(path),cwd=SITE)
-def collect():
-    import evidence
+def collect(key):
+    import evidence,public_api
     with contextlib.redirect_stdout(io.StringIO()):
         proof=evidence.public_check()
+    if key:
+        step('Confirm exact visibility and runtimes with the YouTube Data API')
+        public_api.verify_public(proof['items'],key)
     return proof
 def request_build(token,commit,files):
     step('Request and verify Pages deployment')
@@ -101,7 +104,7 @@ def publish(folder,diff,files,items,head,token):
              GIT_CONFIG_VALUE_0='AUTHORIZATION: basic '+basic,GIT_TERMINAL_PROMPT='0')
     git('push','https://github.com/'+REPO+'.git','HEAD:refs/heads/main',env=env)
     request_build(token,commit,files)
-def run_site(root,config,token,head,event):
+def run_site(root,config,token,head,event,key):
     inputs=root/'runtime'
     encoded=''.join(os.environ.pop('BUNDLE_%02d'%i) for i in range(config['parts']))
     unpack(base64.b64decode(encoded,validate=True),inputs,config['digest'])
@@ -117,7 +120,10 @@ def run_site(root,config,token,head,event):
     step('Check live files')
     check(site_ok(files,False,head))
     step('Check the public channel feed, film and Shorts listings, uploads playlist and embeds')
-    proof=collect()
+    if not key:
+        print('::warning::Set the restricted MW_YOUTUBE_PUBLIC_API_KEY repository secret to enable release checks.')
+        check(event=='workflow_dispatch')
+    proof=collect(key)
     items=proof['items']
     new=scope.new_items(old,items)
     print('Public items',len(items),'New',len(new),'Open checks',len(proof['issues']),flush=True)
@@ -143,28 +149,29 @@ def run_site(root,config,token,head,event):
     smoke(out)
     check(data==make(inputs,out.parent/'repeat'))
     if event=='workflow_dispatch':
-        check(collect()['items']==items)
+        check(collect(key)['items']==items)
         smoke(ORIGIN)
         if os.environ.get('CHECK_PAGES')=='true':
             check(not diff and not new)
             request_build(token,head,files)
-        step('Manual verification complete. No site changes')
+        step('Manual verification complete. No site changes' if key else 'Infrastructure tested only. Publishing held until the API key is present')
         return
     check(event=='schedule' and new and diff)
     step('Repeat public status checks and release the verified change')
-    check(collect()['items']==items and timedelta(0)<=catalog.now()-datetime.fromisoformat(proof['checked'])<timedelta(minutes=30))
+    check(key and collect(key)['items']==items and timedelta(0)<=catalog.now()-datetime.fromisoformat(proof['checked'])<timedelta(minutes=30))
     publish(out,diff,data,items,head,token)
     smoke(ORIGIN)
     step('Deployment and live website checks passed')
 def main():
     check(not sys.flags.optimize and os.environ['GITHUB_REPOSITORY']==REPO and os.environ['GITHUB_REF']=='refs/heads/main')
     token=os.environ.pop('WEBSITE_TOKEN')
+    key=os.environ.pop('YT_PUBLIC_KEY','').strip()
     event=os.environ['GITHUB_EVENT_NAME']
     check(event in ('schedule','workflow_dispatch'))
     head=os.environ['GITHUB_SHA']
     check(git('rev-parse','HEAD')==head and not git('status','--porcelain'))
     step('Verify approved website inputs')
-    with TemporaryDirectory() as temp:run_site(Path(temp),read(SITE/'.github/website/config.json'),token,head,event)
+    with TemporaryDirectory() as temp:run_site(Path(temp),read(SITE/'.github/website/config.json'),token,head,event,key)
 if __name__=='__main__':
     try:main()
     except Exception as exc:
@@ -181,7 +188,7 @@ if __name__=='__main__':
         lines=[]
         while trace:
             f=Path(trace.tb_frame.f_code.co_filename).name
-            if f in ('runner.py','catalog.py','scope.py','approved.py','evidence.py'):lines.append(f+'#'+str(trace.tb_lineno))
+            if f in ('runner.py','catalog.py','scope.py','approved.py','evidence.py','public_api.py'):lines.append(f+'#'+str(trace.tb_lineno))
             trace=trace.tb_next
         print('::error::Website check held. '+kind+' '+' '.join(lines)+((' HTTP '+str(exc.code)) if isinstance(exc,HTTPError) else ''))
         sys.exit(1)
