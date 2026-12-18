@@ -117,18 +117,15 @@ def run_site(root,config,token,head,event):
     step('Check live files')
     check(site_ok(files,False,head))
     if event=='workflow_dispatch':
-        step('Validate public evidence sources without disclosing video details')
-        vid=next(iter(old))
-        public_page=catalog.get('https://www.youtube.com/watch?v='+vid)
-        print('Watch metadata',[(key,key in public_page) for key in ('videoDetails','playerMicroformatRenderer','itemprop="duration"','itemprop="regionsAllowed"','og:video:url','itemprop="datePublished"','itemprop="isFamilyFriendly"','itemprop="unlisted"','LOGIN_REQUIRED')],flush=True)
-        try:
-            embed=json.loads(catalog.get('https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D'+vid+'&format=json'))
-            print('Public embed matches',catalog.normal(embed['title'])==catalog.normal(old[vid]['title']),flush=True)
-        except Exception:print('Public embed unavailable',flush=True)
-        step('Test the current site before checking new releases')
-        smoke(current)
-    step('Check public YouTube channel and playable uploads')
-    proof=collect()
+        import evidence
+        step('Check official feed, channel listings and public embeds')
+        prior,seen,issues,slots=evidence.reconcile()
+        check(prior==old and prior.keys()<=seen.keys())
+        step('Manual test uses the already released snapshot only')
+        proof=dict(checked=catalog.now().isoformat(),items=old,issues=issues)
+    else:
+        step('Check public YouTube channel and playable uploads')
+        proof=collect()
     items=proof['items']
     new=scope.new_items(old,items)
     print('Public items',len(items),'New',len(new),'Open checks',len(proof['issues']),flush=True)
@@ -190,7 +187,7 @@ if __name__=='__main__':
         lines=[]
         while trace:
             f=Path(trace.tb_frame.f_code.co_filename).name
-            if f in ('runner.py','catalog.py','scope.py','approved.py'):lines.append(f+'#'+str(trace.tb_lineno))
+            if f in ('runner.py','catalog.py','scope.py','approved.py','evidence.py'):lines.append(f+'#'+str(trace.tb_lineno))
             trace=trace.tb_next
         print('::error::Website check held. '+kind+' '+' '.join(lines)+((' HTTP '+str(exc.code)) if isinstance(exc,HTTPError) else ''))
         sys.exit(1)
