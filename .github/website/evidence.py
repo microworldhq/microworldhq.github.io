@@ -5,6 +5,37 @@ import json,re,sys
 from pathlib import Path
 import catalog as c
 from publisher import read,check
+def runtime(model):
+    overlays=model['contentImage']['thumbnailViewModel'].get('overlays',[])
+    labels=[b['thumbnailBadgeViewModel'].get('text','') for x in overlays for b in
+            x.get('thumbnailBottomOverlayViewModel',{}).get('badges',[]) if 'thumbnailBadgeViewModel' in b]
+    times=[t for t in labels if re.fullmatch(r'\d{1,2}:[0-5]\d',t)]
+    if len(times)!=1:return None
+    m,s=map(int,times[0].split(':'))
+    return f'PT{m}M{s}S' if m or s else None
+
+def uploads():
+    playlist='UU'+c.CHANNEL[2:]
+    page=c.get('https://www.youtube.com/playlist?list='+playlist)
+    value=json.JSONDecoder().raw_decode(page.split('var ytInitialData = ',1)[1])[0]
+    canonical=value['microformat']['microformatDataRenderer']['urlCanonical']
+    check(canonical.removeprefix('https:').removeprefix('http:')=='//www.youtube.com/playlist?list='+playlist,'Wrong uploads page')
+    tabs=[t['tabRenderer'] for t in value['contents']['twoColumnBrowseResultsRenderer']['tabs'] if t.get('tabRenderer',{}).get('selected')]
+    check(len(tabs)==1,'Ambiguous uploads')
+    result={}
+    for block in tabs[0]['content']['sectionListRenderer']['contents']:
+        for row in block.get('itemSectionRenderer',{}).get('contents',[]):
+            if 'lockupViewModel' not in row:continue
+            entry=row['lockupViewModel']
+            vid=entry['contentId']
+            title=entry['metadata']['lockupMetadataViewModel']['title']['content']
+            check(re.fullmatch(r'[a-zA-Z0-9_-]{11}',vid) and vid not in result and
+                  json.dumps(c.CHANNEL) in json.dumps(entry['metadata']),'Unexpected upload')
+            length=runtime(entry)
+            if length:result[vid]=(title,length)
+    check(bool(result),'Empty uploads page')
+    return result
+
 def listing(short):
     path='shorts' if short else 'videos'
     page=c.get('https://www.youtube.com/@MicroWorldHQ/'+path)
@@ -24,13 +55,8 @@ def listing(short):
             model=data['lockupViewModel']
             vid=model['contentId']
             title=model['metadata']['lockupMetadataViewModel']['title']['content']
-            overlays=model['contentImage']['thumbnailViewModel'].get('overlays',[])
-            labels=[b['thumbnailBadgeViewModel'].get('text','') for x in overlays for b in
-                    x.get('thumbnailBottomOverlayViewModel',{}).get('badges',[]) if 'thumbnailBadgeViewModel' in b]
-            times=[t for t in labels if re.fullmatch(r'\d{1,2}:[0-5]\d',t)]
-            if len(times)!=1:continue
-            m,s=map(int,times[0].split(':'))
-            duration=f'PT{m}M{s}S'
+            duration=runtime(model)
+            if not duration:continue
         else:continue
         check(re.fullmatch('[a-zA-Z0-9_-]{11}',vid) and vid not in result,'Ambiguous listing')
         result[vid]=(title,short,duration)
@@ -70,3 +96,23 @@ def reconcile():
     issues.extend('Unconfirmed release' for m in mapping if (m['ep'],m['kind']) not in have and c.due(m,local))
     if local.date().isoformat()>max(a['date'] for a in mapping):issues.append('Extend reviewed calendar')
     return old,items,issues,slots
+
+def public_check():
+    old,items,issues,slots=reconcile()
+    public=uploads()
+    for v,d in items.items():
+        if v not in old:
+            check(v in public and v in slots,'Release has not propagated')
+        if v in public:
+            title,duration=public[v]
+            check(c.normal(title)==c.normal(d['title']),'Wrong upload')
+            if v in slots and not d['short']:check(duration==slots[v][2],'Inconsistent film duration')
+            m,s=map(int,re.fullmatch(r'PT(\d+)M(\d+)S',duration).groups())
+            check(not d['short'] or m*60+s<=180,'Unexpected Short duration')
+            if v in old:check(old[v]['duration']==duration,'Existing duration changed')
+        if v in old:
+            check(all(d[k]==old[v][k] for k in ('title','ep','kind','short','published')),'Released metadata changed')
+            items[v]=old[v]
+        else:
+            items[v]=dict(d,channel=c.CHANNEL,verifiedPublic=True,status='OK',embed=True,duration=public[v][1])
+    return dict(checked=c.now().isoformat(),items=items,issues=issues)

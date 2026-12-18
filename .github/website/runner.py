@@ -67,9 +67,9 @@ def make(inputs,out):
 def smoke(path):
     run('node',str(SITE/'.github/website/smoke.cjs'),str(path),cwd=SITE)
 def collect():
-    import catalog
+    import evidence
     with contextlib.redirect_stdout(io.StringIO()):
-        proof=catalog.collect()
+        proof=evidence.public_check()
     return proof
 def request_build(token,commit,files):
     step('Request and verify Pages deployment')
@@ -116,16 +116,8 @@ def run_site(root,config,token,head,event):
     check(fetch_head(token)==head)
     step('Check live files')
     check(site_ok(files,False,head))
-    if event=='workflow_dispatch':
-        import evidence
-        step('Check official feed, channel listings and public embeds')
-        prior,seen,issues,slots=evidence.reconcile()
-        check(prior==old and prior.keys()<=seen.keys())
-        step('Manual test uses the already released snapshot only')
-        proof=dict(checked=catalog.now().isoformat(),items=old,issues=issues)
-    else:
-        step('Check public YouTube channel and playable uploads')
-        proof=collect()
+    step('Check the public channel feed, film and Shorts listings, uploads playlist and embeds')
+    proof=collect()
     items=proof['items']
     new=scope.new_items(old,items)
     print('Public items',len(items),'New',len(new),'Open checks',len(proof['issues']),flush=True)
@@ -151,6 +143,8 @@ def run_site(root,config,token,head,event):
     smoke(out)
     check(data==make(inputs,out.parent/'repeat'))
     if event=='workflow_dispatch':
+        check(collect()['items']==items)
+        smoke(ORIGIN)
         if os.environ.get('CHECK_PAGES')=='true':
             check(not diff and not new)
             request_build(token,head,files)
