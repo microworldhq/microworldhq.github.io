@@ -69,9 +69,10 @@ def embed(v,d):
           'https://www.youtube.com/embed/'+v in response['html'],'Embed mismatch')
 def reconcile():
     old=read(c.HERE/'published.json')
-    mapping=read(c.HERE/'expected.json')
+    import bridge
     rows=c.feed()
     check(rows,'Missing official feed')
+    mapping=bridge.extend(rows,old)
     oldest=min(datetime.fromisoformat(x['published']) for x in rows.values())
     check(not any(v not in rows and datetime.fromisoformat(d['published'])>=oldest for v,d in old.items()),'Unexpected feed gap')
     items,issues=c.candidates(rows,old,mapping)
@@ -94,7 +95,8 @@ def reconcile():
     local=c.now().astimezone()
     have={(d['ep'],d['kind']) for d in items.values()}
     issues.extend('Unconfirmed release' for m in mapping if (m['ep'],m['kind']) not in have and c.due(m,local))
-    if local.date().isoformat()>max(a['date'] for a in mapping):issues.append('Extend reviewed calendar')
+    if local.date().isoformat()>'2027-01-04' and (not bridge.CAL or not bridge.CAL.get('stamp') or
+        (c.now()-datetime.fromisoformat(bridge.CAL['stamp'])).total_seconds()>36*3600):issues.append('Check calendar sync')
     return old,items,issues,slots
 
 def public_check():

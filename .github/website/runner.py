@@ -131,6 +131,9 @@ def run_site(root,config,token,head,event,key,access):
         import channel_feed
         step('Check channel and public uploads through the YouTube Data API')
         check(channel_feed.public_uploads(key))
+    check(key and access)
+    import bridge
+    bridge.calendar(access)
     proof=collect(key)
     items=proof['items']
     new=scope.new_items(old,items)
@@ -164,6 +167,7 @@ def run_site(root,config,token,head,event,key,access):
     smoke(out)
     check(data==make(inputs,out.parent/'repeat'))
     if event=='workflow_dispatch':
+        bridge.calendar(access)
         check(collect(key)['items']==items)
         check(bridge.select(items,prior,access,probe=True)[1]==approvals)
         smoke(ORIGIN)
@@ -174,6 +178,7 @@ def run_site(root,config,token,head,event,key,access):
         return
     check(event=='schedule' and changes and diff)
     step('Repeat public status checks and release the verified change')
+    bridge.calendar(access)
     check(key and collect(key)['items']==items and timedelta(0)<=catalog.now()-datetime.fromisoformat(proof['checked'])<timedelta(minutes=30))
     check(bridge.select(items,prior,access)[1]==approvals)
     publish(out,diff,data,items,head,token,approvals)
