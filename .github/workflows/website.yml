@@ -46,14 +46,15 @@ jobs:
           CHECK_PAGES: ${{ inputs.check_pages }}
           WEBSITE_TOKEN: ${{ github.token }}
           YT_PUBLIC_KEY: ${{ secrets.MW_YOUTUBE_PUBLIC_API_KEY }}
-          BUNDLE_00: ${{ secrets.MW_SITE_33B31F10F403_00 }}
-          BUNDLE_01: ${{ secrets.MW_SITE_33B31F10F403_01 }}
-          BUNDLE_02: ${{ secrets.MW_SITE_33B31F10F403_02 }}
-          BUNDLE_03: ${{ secrets.MW_SITE_33B31F10F403_03 }}
-          BUNDLE_04: ${{ secrets.MW_SITE_33B31F10F403_04 }}
-          BUNDLE_05: ${{ secrets.MW_SITE_33B31F10F403_05 }}
-          BUNDLE_06: ${{ secrets.MW_SITE_33B31F10F403_06 }}
-          BUNDLE_07: ${{ secrets.MW_SITE_33B31F10F403_07 }}
-          BUNDLE_08: ${{ secrets.MW_SITE_33B31F10F403_08 }}
-          BUNDLE_09: ${{ secrets.MW_SITE_33B31F10F403_09 }}
+          RELEASE_INBOX: ${{ secrets.MW_SITE_APPROVED_READ_V1 }}
+          BUNDLE_00: ${{ secrets.MW_SITE_01A9D2E9E469_00 }}
+          BUNDLE_01: ${{ secrets.MW_SITE_01A9D2E9E469_01 }}
+          BUNDLE_02: ${{ secrets.MW_SITE_01A9D2E9E469_02 }}
+          BUNDLE_03: ${{ secrets.MW_SITE_01A9D2E9E469_03 }}
+          BUNDLE_04: ${{ secrets.MW_SITE_01A9D2E9E469_04 }}
+          BUNDLE_05: ${{ secrets.MW_SITE_01A9D2E9E469_05 }}
+          BUNDLE_06: ${{ secrets.MW_SITE_01A9D2E9E469_06 }}
+          BUNDLE_07: ${{ secrets.MW_SITE_01A9D2E9E469_07 }}
+          BUNDLE_08: ${{ secrets.MW_SITE_01A9D2E9E469_08 }}
+          BUNDLE_09: ${{ secrets.MW_SITE_01A9D2E9E469_09 }}
         run: '"$RUNNER_TEMP/web/bin/python" -B -X utf8 .github/website/runner.py'

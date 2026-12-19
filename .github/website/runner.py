@@ -85,7 +85,7 @@ def request_build(token,commit,files):
             check(fetch_head(token)==commit)
             return
     raise RuntimeError('Deployment not confirmed')
-def publish(folder,diff,files,items,head,token):
+def publish(folder,diff,files,items,head,token,approvals):
     check(git('rev-parse','HEAD')==head==fetch_head(token) and not git('status','--porcelain'))
     check(all(n not in ('CNAME','.nojekyll','robots.txt','site.webmanifest') and not n.startswith('.') and
               re.fullmatch(r'[A-Za-z0-9_./-]+',n) and '..' not in n and (SITE/n).resolve()==SITE/n for n in diff))
@@ -93,7 +93,7 @@ def publish(folder,diff,files,items,head,token):
         check(sha((folder/n).read_bytes())==files[n])
         (SITE/n).parent.mkdir(exist_ok=True,parents=True)
         shutil.copyfile(folder/n,SITE/n)
-    write(SITE/STATE,dict(items=items,files=files))
+    write(SITE/STATE,dict(items=items,files=files,approvals=approvals))
     git('add','--',STATE,*diff)
     check(set(git('diff','--cached','--name-only').splitlines())==set(diff)|{STATE})
     git('-c','user.name=MICRO WORLD','-c','user.email=microworldhq@users.noreply.github.com','commit','-m','Update verified Micro World website releases')
@@ -104,7 +104,7 @@ def publish(folder,diff,files,items,head,token):
              GIT_CONFIG_VALUE_0='AUTHORIZATION: basic '+basic,GIT_TERMINAL_PROMPT='0')
     git('push','https://github.com/'+REPO+'.git','HEAD:refs/heads/main',env=env)
     request_build(token,commit,files)
-def run_site(root,config,token,head,event,key):
+def run_site(root,config,token,head,event,key,access):
     inputs=root/'runtime'
     encoded=''.join(os.environ.pop('BUNDLE_%02d'%i) for i in range(config['parts']))
     unpack(base64.b64decode(encoded,validate=True),inputs,config['digest'])
@@ -129,11 +129,18 @@ def run_site(root,config,token,head,event,key):
     print('Public items',len(items),'New',len(new),'Open checks',len(proof['issues']),flush=True)
     if proof['issues']:print('::warning::Some scheduled entries need review. No uncertain item will be published.')
     write(inputs/'verified.json',proof)
-    if not new and event=='schedule':
+    check(key and access)
+    import bridge
+    prior=state.get('approvals',{})
+    step('Check the approved release inbox for verified full films')
+    packets,approvals=bridge.select(items,prior,access,probe=event=='workflow_dispatch')
+    changes=bool(new or approvals!=prior)
+    if not changes and event=='schedule':
         check(not proof['issues'])
         step('Already up to date')
         return
     step('Rebuild and review the full website')
+    bridge.prepare(packets,prior)
     out=root/'builds'/'site'
     out.parent.mkdir()
     data=make(inputs,out)
@@ -141,7 +148,7 @@ def run_site(root,config,token,head,event,key):
     assets=read(inputs/'assets.json')
     check(all(data[n]==v for n,v in assets.items() if n in data))
     diff=[]
-    if new:
+    if changes:
         with contextlib.redirect_stdout(io.StringIO()):
             diff=scope.listing_diff(current,out,{v:items[v] for v in new})
     else:check(data==files)
@@ -150,28 +157,31 @@ def run_site(root,config,token,head,event,key):
     check(data==make(inputs,out.parent/'repeat'))
     if event=='workflow_dispatch':
         check(collect(key)['items']==items)
+        check(bridge.select(items,prior,access,probe=True)[1]==approvals)
         smoke(ORIGIN)
         if os.environ.get('CHECK_PAGES')=='true':
-            check(not diff and not new)
+            check(not diff and not changes)
             request_build(token,head,files)
         step('Manual verification complete. No site changes' if key else 'Infrastructure tested only. Publishing held until the API key is present')
         return
-    check(event=='schedule' and new and diff)
+    check(event=='schedule' and changes and diff)
     step('Repeat public status checks and release the verified change')
     check(key and collect(key)['items']==items and timedelta(0)<=catalog.now()-datetime.fromisoformat(proof['checked'])<timedelta(minutes=30))
-    publish(out,diff,data,items,head,token)
+    check(bridge.select(items,prior,access)[1]==approvals)
+    publish(out,diff,data,items,head,token,approvals)
     smoke(ORIGIN)
     step('Deployment and live website checks passed')
 def main():
     check(not sys.flags.optimize and os.environ['GITHUB_REPOSITORY']==REPO and os.environ['GITHUB_REF']=='refs/heads/main')
     token=os.environ.pop('WEBSITE_TOKEN')
     key=os.environ.pop('YT_PUBLIC_KEY','').strip()
+    access=os.environ.pop('RELEASE_INBOX','').strip()
     event=os.environ['GITHUB_EVENT_NAME']
     check(event in ('schedule','workflow_dispatch'))
     head=os.environ['GITHUB_SHA']
     check(git('rev-parse','HEAD')==head and not git('status','--porcelain'))
     step('Verify approved website inputs')
-    with TemporaryDirectory() as temp:run_site(Path(temp),read(SITE/'.github/website/config.json'),token,head,event,key)
+    with TemporaryDirectory() as temp:run_site(Path(temp),read(SITE/'.github/website/config.json'),token,head,event,key,access)
 if __name__=='__main__':
     try:main()
     except Exception as exc:
@@ -188,7 +198,7 @@ if __name__=='__main__':
         lines=[]
         while trace:
             f=Path(trace.tb_frame.f_code.co_filename).name
-            if f in ('runner.py','catalog.py','scope.py','approved.py','evidence.py','public_api.py'):lines.append(f+'#'+str(trace.tb_lineno))
+            if f in ('runner.py','bridge.py','catalog.py','scope.py','approved.py','evidence.py','public_api.py'):lines.append(f+'#'+str(trace.tb_lineno))
             trace=trace.tb_next
         print('::error::Website check held. '+kind+' '+' '.join(lines)+((' HTTP '+str(exc.code)) if isinstance(exc,HTTPError) else ''))
         sys.exit(1)
