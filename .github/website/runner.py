@@ -63,6 +63,17 @@ def make(inputs,out):
     run(sys.executable,'-B','-X','utf8',str(inputs/'build.py'),'--out',str(out),cwd=inputs)
     run(sys.executable,'-B','-X','utf8',str(inputs/'verify.py'),str(out),cwd=inputs)
     import publisher
+    files=publisher.manifest(out)
+    # Preserve only the reviewed informational documents. No private calendar data belongs here.
+    added=read(SITE/STATE)['files']
+    for name in ('calendar/index.html','calendar/privacy/index.html','calendar/terms/index.html'):
+        data=(SITE/name).read_bytes()
+        check(name not in files and sha(data)==added[name] and b'content="noindex,nofollow"' in data)
+        target=out/name
+        target.parent.mkdir(parents=True,exist_ok=True)
+        with target.open('xb') as f:f.write(data)
+        files[name]=sha(data)
+    write(out.with_suffix('.json'),files)
     return publisher.manifest(out)
 def smoke(path):
     run('node',str(SITE/'.github/website/smoke.cjs'),str(path),cwd=SITE)
