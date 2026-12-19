@@ -43,8 +43,15 @@ const headers={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/
       assert.equal(await controls.count(),3);
       const responses=new Set();
       for (let n=0;n<3;n++){
-        if(n===0)await controls.first().focus();
-        else await page.keyboard.press('ArrowRight');
+        if(n===0){
+          await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+          await controls.first().focus();
+        }else{
+          const previous=controls.nth(n-1);
+          assert(await previous.isChecked());
+          await previous.press('ArrowRight');
+          await page.waitForFunction(k=>document.querySelectorAll('#diagram input[type=radio]')[k]?.checked===true,n,{timeout:2500});
+        }
         assert(await controls.nth(n).isChecked());
         assert(await page.locator('#pic'+n+' svg').isVisible());
         assert(await page.locator('#reply'+n).isVisible());

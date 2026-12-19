@@ -67,9 +67,13 @@ def make(inputs,out):
 def smoke(path):
     run('node',str(SITE/'.github/website/smoke.cjs'),str(path),cwd=SITE)
 def collect(key):
-    import evidence,public_api
-    with contextlib.redirect_stdout(io.StringIO()):
-        proof=evidence.public_check()
+    import evidence,public_api,catalog
+    catalog.feed_key=key
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            proof=evidence.public_check()
+    finally:
+        catalog.feed_key=None
     if key:
         step('Confirm exact visibility and runtimes with the YouTube Data API')
         public_api.verify_public(proof['items'],key)
@@ -123,6 +127,10 @@ def run_site(root,config,token,head,event,key,access):
     if not key:
         print('::warning::Set the restricted MW_YOUTUBE_PUBLIC_API_KEY repository secret to enable release checks.')
         check(event=='workflow_dispatch')
+    if event=='workflow_dispatch' and key:
+        import channel_feed
+        step('Check channel and public uploads through the YouTube Data API')
+        check(channel_feed.public_uploads(key))
     proof=collect(key)
     items=proof['items']
     new=scope.new_items(old,items)
@@ -198,7 +206,7 @@ if __name__=='__main__':
         lines=[]
         while trace:
             f=Path(trace.tb_frame.f_code.co_filename).name
-            if f in ('runner.py','bridge.py','catalog.py','scope.py','approved.py','evidence.py','public_api.py'):lines.append(f+'#'+str(trace.tb_lineno))
+            if f in ('runner.py','bridge.py','channel_feed.py','catalog.py','scope.py','approved.py','evidence.py','public_api.py'):lines.append(f+'#'+str(trace.tb_lineno))
             trace=trace.tb_next
         print('::error::Website check held. '+kind+' '+' '.join(lines)+((' HTTP '+str(exc.code)) if isinstance(exc,HTTPError) else ''))
         sys.exit(1)
